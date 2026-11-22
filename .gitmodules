@@ -1,0 +1,6 @@
+[submodule "3rd_party/ELFIO"]
+	path = 3rd_party/ELFIO
+	url = https://github.com/serge1/ELFIO.git
+[submodule "3rd_party/riscv-opcodes"]
+	path = 3rd_party/riscv-opcodes
+	url = https://github.com/riscv/riscv-opcodes.git
