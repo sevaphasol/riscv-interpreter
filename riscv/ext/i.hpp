@@ -1,5 +1,8 @@
 #pragma once
 
+#include <functional>
+#include <stdexcept>
+
 #include "../isa/opcode_table/table.hpp"
 
 namespace riscv::ext {
@@ -31,6 +34,15 @@ class ExtensionI {
 
     table.Add(MATCH_LUI,       MASK_LUI,       isa::Sequential<Lui>);
     table.Add(MATCH_AUIPC,     MASK_AUIPC,     isa::Sequential<Auipc>);
+
+    table.Add(MATCH_BEQ,       MASK_BEQ,       Branch<std::equal_to<uint32_t>>);
+    table.Add(MATCH_BNE,       MASK_BNE,       Branch<std::not_equal_to<uint32_t>>);
+    table.Add(MATCH_BLT,       MASK_BLT,       Branch<std::less<int32_t>>);
+    table.Add(MATCH_BGE,       MASK_BGE,       Branch<std::greater_equal<int32_t>>);
+    table.Add(MATCH_BLTU,      MASK_BLTU,      Branch<std::less<uint32_t>>);
+    table.Add(MATCH_BGEU,      MASK_BGEU,      Branch<std::greater_equal<uint32_t>>);
+    table.Add(MATCH_JAL,       MASK_JAL,       Jal);
+    table.Add(MATCH_JALR,      MASK_JALR,      Jalr);
     // clang-format on
   }
 
@@ -108,6 +120,45 @@ class ExtensionI {
   static void Auipc(vm::Vm& vm, uint32_t bits) {
     const isa::InstructionView insn(bits);
     vm.reg_file.Write(insn.Rd(), vm.pc + insn.Imm<isa::imm_types::U>());
+  }
+
+  static void CheckTarget(uint32_t target) {
+    if ((target & 3u) != 0) {
+      throw std::runtime_error("Misaligned RV32I instruction address");
+    }
+  }
+
+  template <typename Compare>
+  static void Branch(vm::Vm& vm, uint32_t bits) {
+    const isa::InstructionView insn(bits);
+    const auto lhs = vm.reg_file.Read(insn.Rs1());
+    const auto rhs = vm.reg_file.Read(insn.Rs2());
+    if (!Compare{}(lhs, rhs)) {
+      vm.pc += 4;
+      return;
+    }
+
+    const auto target = vm.pc + insn.Imm<isa::imm_types::B>();
+    CheckTarget(target);
+    vm.pc = target;
+  }
+
+  static void JumpAndLink(vm::Vm& vm, uint8_t rd, uint32_t target) {
+    CheckTarget(target);
+    vm.reg_file.Write(rd, vm.pc + 4);
+    vm.pc = target;
+  }
+
+  static void Jal(vm::Vm& vm, uint32_t bits) {
+    const isa::InstructionView insn(bits);
+    JumpAndLink(vm, insn.Rd(), vm.pc + insn.Imm<isa::imm_types::J>());
+  }
+
+  static void Jalr(vm::Vm& vm, uint32_t bits) {
+    const isa::InstructionView insn(bits);
+    const auto base = vm.reg_file.Read(insn.Rs1());
+    const auto target = (base + insn.Imm<isa::imm_types::I>()) & ~1u;
+    JumpAndLink(vm, insn.Rd(), target);
   }
 };
 
