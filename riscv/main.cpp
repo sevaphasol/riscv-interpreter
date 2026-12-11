@@ -1,14 +1,15 @@
-int main() {
-	// Load ELF
-	
-	// Prepare VM
-	
-	// Prepare Extensions, each Extension prepares Instructions and their executors
+#include <utility>
 
-	// Prepare Decoder with OpcodeTable
-	
-	// Read-Execute Cycle
-	// instr_view = GetView()
-	// executor = Decode(instr_view)
-	// (*executor)(instr_view)
+#include "ext/i.hpp"
+#include "isa/decoder.hpp"
+
+int main() {
+  // Load ELF
+  // Prepare VM
+
+  riscv::isa::OpcodeTable table;
+  riscv::ext::ExtensionI::Register(table);
+  const riscv::isa::Decoder decoder(std::move(table));
+
+  // Read-Execute Cycle
 }

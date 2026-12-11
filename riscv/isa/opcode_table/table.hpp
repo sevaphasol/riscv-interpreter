@@ -9,12 +9,18 @@ namespace riscv::isa {
 
 class OpcodeTable {
  public:
-  Bucket& GetBucket(uint8_t opc) {
+  void Add(uint32_t match, uint32_t mask, InstructionExecutor* execute) {
+    GetBucket(match & kOpcodeMask)
+        .push_back({InstructionMatcher(mask, match), execute});
+  }
+
+  const Bucket& GetBucket(uint8_t opc) const {
     assert(opc < kOpcodeCount);
     return buckets_[opc];
   }
 
-  const Bucket& GetBucket(uint8_t opc) const {
+ private:
+  Bucket& GetBucket(uint8_t opc) {
     assert(opc < kOpcodeCount);
     return buckets_[opc];
   }

@@ -34,6 +34,10 @@ class InstructionView {
     return detail::Field<INSN_FIELD_RD>(bits_);
   }
 
+  constexpr uint8_t Shamt() const {
+    return detail::Field<INSN_FIELD_SHAMTW>(bits_);
+  }
+
   template <typename ImmType>
   constexpr uint32_t Imm() const {
     return ImmGen<ImmType>(bits_);

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <utility>
+
 #include "instruction/view.hpp"
 #include "instruction/executor.hpp"
 #include "opcode_table/table.hpp"
@@ -8,7 +10,9 @@ namespace riscv::isa {
 
 class Decoder {
  public:
-  InstructionExecutor* Decode(InstructionView view) {
+  explicit Decoder(OpcodeTable&& table) : opcode_table_(std::move(table)) {}
+
+  InstructionExecutor* Decode(InstructionView view) const {
     const Bucket& bucket = opcode_table_.GetBucket(view.Opcode());
 
     for (const InstructionContext& instr_ctx : bucket) {
