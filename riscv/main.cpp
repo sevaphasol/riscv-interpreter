@@ -8,4 +8,7 @@ int main() {
 	// Prepare Decoder with OpcodeTable
 	
 	// Read-Execute Cycle
+	// instr_view = GetView()
+	// executor = Decode(instr_view)
+	// (*executor)(instr_view)
 }

@@ -2,26 +2,45 @@
 
 #include <cstdint>
 
+#include "immediate_generator.hpp"
 #include "opcode_spec.hpp"
+#include "field.hpp"
 
 namespace riscv::isa {
 
 class InstructionView {
  public:
-  explicit InstructionView(uint64_t bits)
+  explicit constexpr InstructionView(uint64_t bits)
       : bits_(bits) {
   }
 
-  uint64_t Bits() {
+  constexpr uint32_t Bits() const {
     return bits_;
   }
 
-  uint8_t Opcode() {
+  constexpr uint8_t Opcode() const {
     return bits_ & kOpcodeMask;
   }
 
+  constexpr uint8_t Rs1() const {
+    return detail::Field<INSN_FIELD_RS1>(bits_);
+  }
+
+  constexpr uint8_t Rs2() const {
+    return detail::Field<INSN_FIELD_RS2>(bits_);
+  }
+
+  constexpr uint8_t Rd() const {
+    return detail::Field<INSN_FIELD_RD>(bits_);
+  }
+
+  template <typename ImmType>
+  constexpr uint32_t Imm() const {
+    return ImmGen<ImmType>(bits_);
+  }
+
  private:
-  uint64_t bits_;
+  uint32_t bits_;
 };
 
 }  // namespace riscv::isa
