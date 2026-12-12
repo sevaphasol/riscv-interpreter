@@ -8,7 +8,8 @@ int main() {
   // Prepare VM
 
   riscv::isa::OpcodeTable table;
-  riscv::ext::ExtensionI::Register(table);
+  const riscv::ext::ExtensionI<> extension_i;
+  extension_i.Register(table);
   const riscv::isa::Decoder decoder(std::move(table));
 
   // Read-Execute Cycle

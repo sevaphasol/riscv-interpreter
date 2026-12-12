@@ -1,13 +1,13 @@
 #pragma once
 
-#include "mmu.hpp"
+#include "mmu/address_space.hpp"
 #include "regs.hpp"
 
 namespace riscv::vm {
 
 struct Vm {
   RegFile reg_file;
-  MMU mmu;
+  mmu::AddressSpace memory;
   uint32_t pc = 0;
 };
 

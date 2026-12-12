@@ -1,11 +1,17 @@
 #pragma once
 
-#include "../isa/opcode_table/bucket.hpp"
+namespace riscv::isa {
+
+class OpcodeTable;
+
+}  // namespace riscv::isa
 
 namespace riscv::ext {
 
-class IExtension {
-  virtual void AppendInstrs(isa::Bucket& bucket);
+class ExtensionBase {
+ public:
+  virtual ~ExtensionBase() = default;
+  virtual void Register(isa::OpcodeTable& table) const = 0;
 };
 
-}  // namespace riscv::vm::ext
+}  // namespace riscv::ext
