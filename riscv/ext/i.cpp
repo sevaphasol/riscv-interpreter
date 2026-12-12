@@ -3,7 +3,6 @@
 #include <cstdint>
 #include <functional>
 #include <stdexcept>
-#include <type_traits>
 
 #include "../isa/instruction/executor.hpp"
 #include "../isa/instruction/view.hpp"
@@ -15,13 +14,7 @@ namespace riscv::ext {
 
 namespace {
 
-template <auto Operation>
-void RegReg(vm::Vm& vm, uint32_t bits) {
-  const isa::InstructionView insn(bits);
-  const auto lhs = vm.reg_file.Read(insn.Rs1());
-  const auto rhs = vm.reg_file.Read(insn.Rs2());
-  vm.reg_file.Write(insn.Rd(), Operation(lhs, rhs));
-}
+using isa::RegReg;
 
 template <auto Operation>
 void RegImm(vm::Vm& vm, uint32_t bits) {
@@ -129,26 +122,26 @@ void Jalr(vm::Vm& vm, uint32_t bits) {
   JumpAndLink(vm, insn.Rd(), target);
 }
 
-template <unsigned Bytes, typename Order, bool SignExtend = false>
+template <unsigned Bytes, typename Order, typename Casted = uint32_t>
 void Load(vm::Vm& vm, uint32_t bits) {
   const isa::InstructionView insn(bits);
-  const uint32_t address =
-      vm.reg_file.Read(insn.Rs1()) + insn.Imm<isa::imm_types::I>();
+
+  const auto imm = insn.Imm<isa::imm_types::I>();
+  const uint32_t address = vm.reg_file.Read(insn.Rs1()) + imm;
 
   auto value = vm.memory.Load<Bytes, Order>(address);
-  if constexpr (SignExtend) {
-    static_assert(Bytes == 1 || Bytes == 2);
-    using SignedValue = std::conditional_t<Bytes == 1, int8_t, int16_t>;
-    value = static_cast<uint32_t>(static_cast<SignedValue>(value));
-  }
-  vm.reg_file.Write(insn.Rd(), value);
+  auto casted = static_cast<uint32_t>(static_cast<Casted>(value));
+
+  vm.reg_file.Write(insn.Rd(), casted);
 }
 
 template <unsigned Bytes, typename Order>
 void Store(vm::Vm& vm, uint32_t bits) {
   const isa::InstructionView insn(bits);
-  const uint32_t address =
-      vm.reg_file.Read(insn.Rs1()) + insn.Imm<isa::imm_types::S>();
+
+  const auto imm = insn.Imm<isa::imm_types::S>();
+  const uint32_t address = vm.reg_file.Read(insn.Rs1()) + imm;
+
   vm.memory.Store<Bytes, Order>(address, vm.reg_file.Read(insn.Rs2()));
 }
 
@@ -201,9 +194,9 @@ void ExtensionI<Order>::Register(isa::OpcodeTable& table) const {
   table.Add(MATCH_JAL,       MASK_JAL,       Jal);
   table.Add(MATCH_JALR,      MASK_JALR,      Jalr);
 
-  table.Add(MATCH_LB,        MASK_LB,        isa::Sequential<Load<1, Order, true>>);
+  table.Add(MATCH_LB,        MASK_LB,        isa::Sequential<Load<1, Order, int8_t>>);
   table.Add(MATCH_LBU,       MASK_LBU,       isa::Sequential<Load<1, Order>>);
-  table.Add(MATCH_LH,        MASK_LH,        isa::Sequential<Load<2, Order, true>>);
+  table.Add(MATCH_LH,        MASK_LH,        isa::Sequential<Load<2, Order, int16_t>>);
   table.Add(MATCH_LHU,       MASK_LHU,       isa::Sequential<Load<2, Order>>);
   table.Add(MATCH_LW,        MASK_LW,        isa::Sequential<Load<4, Order>>);
 
