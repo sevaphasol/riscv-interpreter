@@ -10,8 +10,7 @@ namespace riscv::isa {
 class OpcodeTable {
  public:
   void Add(uint32_t match, uint32_t mask, InstructionExecutor* execute) {
-    GetBucket(match & kOpcodeMask)
-        .push_back({InstructionMatcher(mask, match), execute});
+    GetBucket(match & kOpcodeMask).Add(match, mask, execute);
   }
 
   const Bucket& GetBucket(uint8_t opc) const {
