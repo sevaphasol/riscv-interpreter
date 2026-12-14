@@ -122,7 +122,7 @@ void Jalr(vm::Vm& vm, uint32_t bits) {
   JumpAndLink(vm, insn.Rd(), target);
 }
 
-template <unsigned Bytes, typename Order, typename Casted = uint32_t>
+template <unsigned Bytes, vm::mmu::ByteOrder Order, typename Casted = uint32_t>
 void Load(vm::Vm& vm, uint32_t bits) {
   const isa::InstructionView insn(bits);
 
@@ -135,7 +135,7 @@ void Load(vm::Vm& vm, uint32_t bits) {
   vm.reg_file.Write(insn.Rd(), casted);
 }
 
-template <unsigned Bytes, typename Order>
+template <unsigned Bytes, vm::mmu::ByteOrder Order>
 void Store(vm::Vm& vm, uint32_t bits) {
   const isa::InstructionView insn(bits);
 
@@ -158,7 +158,7 @@ void Ebreak(vm::Vm&, uint32_t) {
 
 }  // namespace
 
-template <typename Order>
+template <vm::mmu::ByteOrder Order>
 void ExtensionI<Order>::Register(isa::OpcodeTable& table) const {
   // clang-format off
   table.Add(MATCH_ADD,       MASK_ADD,       isa::Sequential<RegReg<Add>>);
@@ -210,7 +210,7 @@ void ExtensionI<Order>::Register(isa::OpcodeTable& table) const {
   // clang-format on
 }
 
-template class ExtensionI<vm::mmu::LittleEndian>;
-template class ExtensionI<vm::mmu::BigEndian>;
+template class ExtensionI<vm::mmu::ByteOrder::LittleEndian>;
+template class ExtensionI<vm::mmu::ByteOrder::BigEndian>;
 
 }  // namespace riscv::ext

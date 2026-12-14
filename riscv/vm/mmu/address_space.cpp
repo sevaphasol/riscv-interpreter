@@ -141,7 +141,7 @@ void AddressSpace::WriteBytes(uint32_t address,
               });
 }
 
-template <unsigned Bytes, typename Order>
+template <unsigned Bytes, ByteOrder Order>
   requires AccessSize<Bytes>
 uint32_t AddressSpace::Load(uint32_t address) const {
   std::array<uint8_t, Bytes> data;
@@ -149,42 +149,42 @@ uint32_t AddressSpace::Load(uint32_t address) const {
 
   uint32_t value = 0;
   for (unsigned i = 0; i < Bytes; ++i) {
-    value |= uint32_t{data[i]} << ByteShift<Bytes, Order{}>(i);
+    value |= uint32_t{data[i]} << ByteShift<Bytes, Order>(i);
   }
 
   return value;
 }
 
-template <unsigned Bytes, typename Order>
+template <unsigned Bytes, ByteOrder Order>
   requires AccessSize<Bytes>
 void AddressSpace::Store(uint32_t address, uint32_t value) {
   std::array<uint8_t, Bytes> data;
 
   for (unsigned i = 0; i < Bytes; ++i) {
-    data[i] = static_cast<uint8_t>(value >> ByteShift<Bytes, Order{}>(i));
+    data[i] = static_cast<uint8_t>(value >> ByteShift<Bytes, Order>(i));
   }
 
   WriteBytes(address, data);
 }
 
-template uint32_t AddressSpace::Load<1, LittleEndian>(
+template uint32_t AddressSpace::Load<1, ByteOrder::LittleEndian>(
     uint32_t) const;
-template uint32_t AddressSpace::Load<2, LittleEndian>(
+template uint32_t AddressSpace::Load<2, ByteOrder::LittleEndian>(
     uint32_t) const;
-template uint32_t AddressSpace::Load<4, LittleEndian>(
+template uint32_t AddressSpace::Load<4, ByteOrder::LittleEndian>(
     uint32_t) const;
-template void AddressSpace::Store<1, LittleEndian>(uint32_t,
+template void AddressSpace::Store<1, ByteOrder::LittleEndian>(uint32_t,
                                                               uint32_t);
-template void AddressSpace::Store<2, LittleEndian>(uint32_t,
+template void AddressSpace::Store<2, ByteOrder::LittleEndian>(uint32_t,
                                                               uint32_t);
-template void AddressSpace::Store<4, LittleEndian>(uint32_t,
+template void AddressSpace::Store<4, ByteOrder::LittleEndian>(uint32_t,
                                                               uint32_t);
 
-template uint32_t AddressSpace::Load<1, BigEndian>(uint32_t) const;
-template uint32_t AddressSpace::Load<2, BigEndian>(uint32_t) const;
-template uint32_t AddressSpace::Load<4, BigEndian>(uint32_t) const;
-template void AddressSpace::Store<1, BigEndian>(uint32_t, uint32_t);
-template void AddressSpace::Store<2, BigEndian>(uint32_t, uint32_t);
-template void AddressSpace::Store<4, BigEndian>(uint32_t, uint32_t);
+template uint32_t AddressSpace::Load<1, ByteOrder::BigEndian>(uint32_t) const;
+template uint32_t AddressSpace::Load<2, ByteOrder::BigEndian>(uint32_t) const;
+template uint32_t AddressSpace::Load<4, ByteOrder::BigEndian>(uint32_t) const;
+template void AddressSpace::Store<1, ByteOrder::BigEndian>(uint32_t, uint32_t);
+template void AddressSpace::Store<2, ByteOrder::BigEndian>(uint32_t, uint32_t);
+template void AddressSpace::Store<4, ByteOrder::BigEndian>(uint32_t, uint32_t);
 
 }  // namespace riscv::vm::mmu

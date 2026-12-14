@@ -5,7 +5,7 @@
 
 namespace riscv::ext {
 
-template <typename Order = vm::mmu::LittleEndian>
+template <vm::mmu::ByteOrder Order = vm::mmu::ByteOrder::LittleEndian>
 class ExtensionI final : public ExtensionBase {
  public:
   void Register(isa::OpcodeTable& table) const override;

@@ -34,11 +34,11 @@ class AddressSpace {
   void FetchBytes(uint32_t address, std::span<uint8_t> output) const;
   void WriteBytes(uint32_t address, std::span<const uint8_t> input);
 
-  template <unsigned Bytes, typename Order = LittleEndian>
+  template <unsigned Bytes, ByteOrder Order = ByteOrder::LittleEndian>
     requires AccessSize<Bytes>
   uint32_t Load(uint32_t address) const;
 
-  template <unsigned Bytes, typename Order = LittleEndian>
+  template <unsigned Bytes, ByteOrder Order = ByteOrder::LittleEndian>
     requires AccessSize<Bytes>
   void Store(uint32_t address, uint32_t value);
 

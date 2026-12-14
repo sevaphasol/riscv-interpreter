@@ -2,16 +2,19 @@
 
 namespace riscv::vm::mmu {
 
-struct LittleEndian {};
+enum class ByteOrder {
+  LittleEndian,
+  BigEndian,
+};
 
-struct BigEndian {};
-
-template <unsigned Bytes, LittleEndian Order>
+template <unsigned Bytes, ByteOrder Order>
+  requires(Order == ByteOrder::LittleEndian)
 constexpr unsigned ByteShift(unsigned index) {
   return 8 * index;
 }
 
-template <unsigned Bytes, BigEndian Order>
+template <unsigned Bytes, ByteOrder Order>
+  requires(Order == ByteOrder::BigEndian)
 constexpr unsigned ByteShift(unsigned index) {
   return 8 * (Bytes - 1 - index);
 }
