@@ -1,16 +1,61 @@
+#include <cstdlib>
+#include <exception>
+#include <iostream>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "ext/i.hpp"
+#include "ext/m.hpp"
+#include "ext/zbb.hpp"
 #include "isa/decoder.hpp"
+#include "rt/runtime.hpp"
+#include "vm/mmu/byte_order.hpp"
 
-int main() {
-  // Load ELF
-  // Prepare VM
+namespace {
+
+riscv::isa::Decoder MakeDecoder(riscv::vm::mmu::ByteOrder order) {
+  using riscv::vm::mmu::ByteOrder;
 
   riscv::isa::OpcodeTable table;
-  const riscv::ext::ExtensionI<> extension_i;
-  extension_i.Register(table);
-  const riscv::isa::Decoder decoder(std::move(table));
 
-  // Read-Execute Cycle
+  {
+    if (order == ByteOrder::LittleEndian) {
+      riscv::ext::ExtensionI<ByteOrder::LittleEndian>().Register(table);
+    } else {
+      riscv::ext::ExtensionI<ByteOrder::BigEndian>().Register(table);
+    }
+
+    riscv::ext::ExtensionM().Register(table);
+    riscv::ext::ExtensionZbb().Register(table);
+  }
+
+  return riscv::isa::Decoder(std::move(table));
+}
+
+int Run(int argc, char* argv[]) {
+  riscv::rt::Runtime rt;
+
+  const std::vector<std::string_view> args(argv + 1, argv + argc);
+  auto prepared = rt.Prepare(argv[1], args);
+
+  const auto decoder = MakeDecoder(prepared.byte_order);
+
+  return static_cast<int>(rt.Run(prepared.vm, decoder));
+}
+
+}  // namespace
+
+int main(int argc, char* argv[]) {
+  if (argc < 2) {
+    std::cerr << "Usage: riscv-interpreter <elf> [args...]\n";
+    return EXIT_FAILURE;
+  }
+
+  try {
+    return Run(argc, argv);
+  } catch (const std::exception& error) {
+    std::cerr << error.what() << '\n';
+    return EXIT_FAILURE;
+  }
 }
