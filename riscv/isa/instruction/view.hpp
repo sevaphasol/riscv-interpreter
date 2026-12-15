@@ -30,6 +30,14 @@ class InstructionView {
     return detail::Field<INSN_FIELD_RS2>(bits_);
   }
 
+  constexpr uint8_t Rs3() const {
+    return detail::Field<INSN_FIELD_RS3>(bits_);
+  }
+
+  constexpr uint8_t Rm() const {
+    return detail::Field<INSN_FIELD_RM>(bits_);
+  }
+
   constexpr uint8_t Rd() const {
     return detail::Field<INSN_FIELD_RD>(bits_);
   }

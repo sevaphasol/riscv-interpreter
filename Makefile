@@ -1,6 +1,6 @@
 BUILD := build
 OPCODES := 3rd_party/riscv-opcodes
-EXTENSIONS := rv_i rv32_i rv_m rv_zbb rv32_zbb
+EXTENSIONS := rv_i rv32_i rv_m rv_zbb rv32_zbb rv_f
 
 CPPFLAGS += -isystem 3rd_party/ELFIO
 CXXFLAGS += -std=c++20 -O2 -Wall -Wextra
@@ -17,7 +17,7 @@ $(BUILD)/%.o: %.cpp $(OPCODES)/encoding.out.h
 	@mkdir -p $(@D)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
-$(OPCODES)/encoding.out.h:
+$(OPCODES)/encoding.out.h: Makefile
 	$(MAKE) -C $(OPCODES) encoding.out.h EXTENSIONS="$(EXTENSIONS)"
 
 -include $(OBJECTS:.o=.d)
