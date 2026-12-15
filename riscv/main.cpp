@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 
+#include "ext/rv32f/rv32f.hpp"
 #include "ext/i.hpp"
 #include "ext/m.hpp"
 #include "ext/zbb.hpp"
@@ -22,8 +23,10 @@ riscv::isa::Decoder MakeDecoder(riscv::vm::mmu::ByteOrder order) {
   {
     if (order == ByteOrder::LittleEndian) {
       riscv::ext::ExtensionI<ByteOrder::LittleEndian>().Register(table);
+      riscv::ext::ExtensionF<ByteOrder::LittleEndian>().Register(table);
     } else {
       riscv::ext::ExtensionI<ByteOrder::BigEndian>().Register(table);
+      riscv::ext::ExtensionF<ByteOrder::BigEndian>().Register(table);
     }
 
     riscv::ext::ExtensionM().Register(table);
