@@ -2,6 +2,8 @@
 
 #include <stdexcept>
 
+#include "memory_check.hpp"
+
 namespace riscv::rt {
 
 namespace {
@@ -53,27 +55,27 @@ uint32_t StackPointer(uint32_t base, uint64_t strings_base, Arguments argv) {
 void WriteString(AddressSpace& memory, uint32_t address, std::string_view arg) {
   const auto* bytes = reinterpret_cast<const uint8_t*>(arg.data());
 
-  memory.WriteBytes(address, {bytes, arg.size()}).value();
-  memory.Store<1>(address + arg.size(), 0).value();
+  CheckMemory(memory.WriteBytes(address, {bytes, arg.size()}));
+  CheckMemory(memory.Store<1>(address + arg.size(), 0));
 }
 
 template <ByteOrder Order>
 void WriteArguments(AddressSpace& memory, uint32_t sp, uint64_t strings_base,
                     Arguments argv) {
-  memory.Store<4, Order>(sp, static_cast<uint32_t>(argv.size())).value();
+  CheckMemory(memory.Store<4, Order>(sp, static_cast<uint32_t>(argv.size())));
 
   auto slot = sp + kWordSize;
 
   for (auto arg : argv) {
     const auto address = static_cast<uint32_t>(strings_base);
-    memory.Store<4, Order>(slot, address).value();
+    CheckMemory(memory.Store<4, Order>(slot, address));
     WriteString(memory, address, arg);
 
     strings_base += arg.size() + 1;
     slot += kWordSize;
   }
 
-  memory.Store<4, Order>(slot, 0).value();
+  CheckMemory(memory.Store<4, Order>(slot, 0));
 }
 
 }  // namespace
@@ -87,7 +89,7 @@ uint32_t StackBuilder::Build(AddressSpace& memory, uint32_t stack_base,
   const auto strings_base = stack_top - StringsSize(argv, size);
   const auto sp = StackPointer(stack_base, strings_base, argv);
 
-  memory.MapRegion(stack_base, size).value();
+  CheckMemory(memory.MapRegion(stack_base, size));
 
   if (byte_order == ByteOrder::LittleEndian) {
     WriteArguments<ByteOrder::LittleEndian>(memory, sp, strings_base, argv);

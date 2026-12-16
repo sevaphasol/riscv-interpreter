@@ -7,6 +7,8 @@
 #include <span>
 #include <stdexcept>
 
+#include "memory_check.hpp"
+
 namespace riscv::rt {
 
 namespace {
@@ -99,7 +101,8 @@ vm::mmu::AddressSpace LoadSegments(const ELFIO::elfio& elf) {
 
     const auto permissions = LoadPermissions(segment->get_flags());
 
-    memory.MapRegion(start, size, permissions, SegmentBytes(*segment)).value();
+    CheckMemory(
+        memory.MapRegion(start, size, permissions, SegmentBytes(*segment)));
   }
 
   return memory;
