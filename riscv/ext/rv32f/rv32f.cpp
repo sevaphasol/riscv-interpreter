@@ -5,6 +5,7 @@
 #include "../../isa/instruction/executor.hpp"
 #include "../../isa/opcode_table/table.hpp"
 
+#include "details/arithmetic.hpp"
 #include "details/bits.hpp"
 
 namespace riscv::ext {
@@ -13,6 +14,7 @@ namespace {
 
 namespace details = rv32f::details;
 
+using details::FpEnvironment;
 using details::SignMode;
 
 template <vm::mmu::ByteOrder Order>
@@ -67,6 +69,79 @@ void Fclass(vm::Vm& vm, uint32_t bits) {
   vm.reg_file.Write(insn.Rd(), details::Classify(value));
 }
 
+template <auto Operation, bool Rounded = true>
+void Binary(vm::Vm& vm, uint32_t bits) {
+  const isa::InstructionView insn(bits);
+
+  auto& regs = vm.fp.reg_file;
+  const FpEnvironment env(vm.fp.fcsr, Rounded ? insn.Rm() : 0);
+
+  const auto result = Operation(float32_t{regs.Read(insn.Rs1())},
+                                float32_t{regs.Read(insn.Rs2())});
+
+  regs.Write(insn.Rd(), result.v);
+}
+
+void Fsqrt(vm::Vm& vm, uint32_t bits) {
+  const isa::InstructionView insn(bits);
+
+  auto& regs = vm.fp.reg_file;
+  const FpEnvironment env(vm.fp.fcsr, insn.Rm());
+
+  regs.Write(insn.Rd(), f32_sqrt({regs.Read(insn.Rs1())}).v);
+}
+
+template <uint32_t ProductSign, uint32_t AddendSign>
+void Fused(vm::Vm& vm, uint32_t bits) {
+  const isa::InstructionView insn(bits);
+
+  auto& regs = vm.fp.reg_file;
+  const FpEnvironment env(vm.fp.fcsr, insn.Rm());
+
+  const auto lhs = regs.Read(insn.Rs1()) ^ ProductSign;
+  const auto rhs = regs.Read(insn.Rs2());
+  const auto addend = regs.Read(insn.Rs3()) ^ AddendSign;
+
+  regs.Write(insn.Rd(), f32_mulAdd({lhs}, {rhs}, {addend}).v);
+}
+
+template <auto Operation>
+void Compare(vm::Vm& vm, uint32_t bits) {
+  const isa::InstructionView insn(bits);
+
+  const auto& regs = vm.fp.reg_file;
+  const FpEnvironment env(vm.fp.fcsr);
+
+  const bool result = Operation(float32_t{regs.Read(insn.Rs1())},
+                                float32_t{regs.Read(insn.Rs2())});
+
+  vm.reg_file.Write(insn.Rd(), result ? 1u : 0u);
+}
+
+template <auto Operation>
+void ToInteger(vm::Vm& vm, uint32_t bits) {
+  const isa::InstructionView insn(bits);
+
+  const FpEnvironment env(vm.fp.fcsr, insn.Rm());
+
+  const float32_t value{vm.fp.reg_file.Read(insn.Rs1())};
+  const auto result = Operation(value, softfloat_roundingMode, true);
+
+  vm.reg_file.Write(insn.Rd(), static_cast<uint32_t>(result));
+}
+
+template <auto Operation>
+void FromInteger(vm::Vm& vm, uint32_t bits) {
+  const isa::InstructionView insn(bits);
+
+  const FpEnvironment env(vm.fp.fcsr, insn.Rm());
+
+  const auto value = vm.reg_file.Read(insn.Rs1());
+  const auto result = Operation(value).v;
+
+  vm.fp.reg_file.Write(insn.Rd(), result);
+}
+
 }  // namespace
 
 template <vm::mmu::ByteOrder Order>
@@ -83,6 +158,29 @@ void ExtensionF<Order>::Register(isa::OpcodeTable& table) const {
   table.Add(MATCH_FSGNJX_S,  MASK_FSGNJX_S,  isa::Sequential<InjectSign<SignMode::Xor>>);
 
   table.Add(MATCH_FCLASS_S,  MASK_FCLASS_S,  isa::Sequential<Fclass>);
+
+  table.Add(MATCH_FADD_S,    MASK_FADD_S,    isa::Sequential<Binary<f32_add>>);
+  table.Add(MATCH_FSUB_S,    MASK_FSUB_S,    isa::Sequential<Binary<f32_sub>>);
+  table.Add(MATCH_FMUL_S,    MASK_FMUL_S,    isa::Sequential<Binary<f32_mul>>);
+  table.Add(MATCH_FDIV_S,    MASK_FDIV_S,    isa::Sequential<Binary<f32_div>>);
+  table.Add(MATCH_FSQRT_S,   MASK_FSQRT_S,   isa::Sequential<Fsqrt>);
+
+  table.Add(MATCH_FMADD_S,   MASK_FMADD_S,   isa::Sequential<Fused<0, 0>>);
+  table.Add(MATCH_FMSUB_S,   MASK_FMSUB_S,   isa::Sequential<Fused<0, details::kSign>>);
+  table.Add(MATCH_FNMSUB_S,  MASK_FNMSUB_S,  isa::Sequential<Fused<details::kSign, 0>>);
+  table.Add(MATCH_FNMADD_S,  MASK_FNMADD_S,  isa::Sequential<Fused<details::kSign, details::kSign>>);
+
+  table.Add(MATCH_FEQ_S,     MASK_FEQ_S,     isa::Sequential<Compare<f32_eq>>);
+  table.Add(MATCH_FLT_S,     MASK_FLT_S,     isa::Sequential<Compare<f32_lt>>);
+  table.Add(MATCH_FLE_S,     MASK_FLE_S,     isa::Sequential<Compare<f32_le>>);
+
+  table.Add(MATCH_FMIN_S,    MASK_FMIN_S,    isa::Sequential<Binary<details::Minimum, false>>);
+  table.Add(MATCH_FMAX_S,    MASK_FMAX_S,    isa::Sequential<Binary<details::Maximum, false>>);
+
+  table.Add(MATCH_FCVT_W_S,  MASK_FCVT_W_S,  isa::Sequential<ToInteger<f32_to_i32>>);
+  table.Add(MATCH_FCVT_WU_S, MASK_FCVT_WU_S, isa::Sequential<ToInteger<f32_to_ui32>>);
+  table.Add(MATCH_FCVT_S_W,  MASK_FCVT_S_W,  isa::Sequential<FromInteger<i32_to_f32>>);
+  table.Add(MATCH_FCVT_S_WU, MASK_FCVT_S_WU, isa::Sequential<FromInteger<ui32_to_f32>>);
   // clang-format on
 }
 
