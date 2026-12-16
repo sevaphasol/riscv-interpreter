@@ -4,3 +4,6 @@
 [submodule "3rd_party/riscv-opcodes"]
 	path = 3rd_party/riscv-opcodes
 	url = https://github.com/riscv/riscv-opcodes.git
+[submodule "3rd_party/berkeley-softfloat-3"]
+	path = 3rd_party/berkeley-softfloat-3
+	url = https://github.com/ucb-bar/berkeley-softfloat-3.git
