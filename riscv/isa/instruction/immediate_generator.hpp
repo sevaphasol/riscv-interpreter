@@ -42,8 +42,10 @@ template <>
 constexpr uint32_t ImmGen<imm_types::S>(uint32_t bits) {
   const auto hi = detail::Field<INSN_FIELD_IMM12HI>(bits);
   const auto lo = detail::Field<INSN_FIELD_IMM12LO>(bits);
+
   const auto imm_11_5 = hi << 5;
   const auto imm_4_0 = lo;
+
   const auto imm = imm_11_5 | imm_4_0;
   return detail::SignExtendImm<12>(imm);
 }
@@ -57,11 +59,13 @@ template <>
 constexpr uint32_t ImmGen<imm_types::B>(uint32_t bits) {
   const auto hi = detail::Field<INSN_FIELD_BIMM12HI>(bits);
   const auto lo = detail::Field<INSN_FIELD_BIMM12LO>(bits);
+
   const auto imm_12 = (hi >> 6) << 12;
   const auto imm_11 = ((lo & 1u) << 11);
   const auto imm_10_5 = ((hi & 0x3fu) << 5);
   const auto imm_4_1 = (lo & ~1u);
   const auto imm_0 = 0u;
+
   const auto imm = imm_12 | imm_11 | imm_10_5 | imm_4_1 | imm_0;
   return detail::SignExtendImm<13>(imm);
 }
@@ -72,11 +76,13 @@ constexpr uint32_t ImmGen<imm_types::B>(uint32_t bits) {
 template <>
 constexpr uint32_t ImmGen<imm_types::J>(uint32_t bits) {
   const auto full = detail::Field<INSN_FIELD_JIMM20>(bits);
+
   const auto imm_20 = (full >> 19) << 20;
   const auto imm_19_12 = (full & 0xffu) << 12;
   const auto imm_11 = ((full >> 8) & 1u) << 11;
   const auto imm_10_1 = ((full >> 9) & 0x3ffu) << 1;
   const auto imm_0 = 0u;
+
   const auto imm = imm_20 | imm_19_12 | imm_11 | imm_10_1 | imm_0;
   return detail::SignExtendImm<21>(imm);
 }
@@ -88,6 +94,7 @@ template <>
 constexpr uint32_t ImmGen<imm_types::U>(uint32_t bits) {
   const auto imm_31_12 = bits & INSN_FIELD_IMM20;
   const auto imm_11_0 = 0u;
+
   return imm_31_12 | imm_11_0;
 }
 

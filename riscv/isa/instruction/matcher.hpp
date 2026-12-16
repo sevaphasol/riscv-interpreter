@@ -10,7 +10,7 @@ class InstructionMatcher {
  public:
   InstructionMatcher(uint64_t mask, uint64_t match)
       : mask_(mask),
-        match_(match){
+        match_(match) {
   }
 
   bool Match(InstructionView view) const {

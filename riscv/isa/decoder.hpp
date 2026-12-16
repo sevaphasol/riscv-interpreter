@@ -10,7 +10,9 @@ namespace riscv::isa {
 
 class Decoder {
  public:
-  explicit Decoder(OpcodeTable&& table) : opcode_table_(std::move(table)) {}
+  explicit Decoder(OpcodeTable&& table)
+      : opcode_table_(std::move(table)) {
+  }
 
   InstructionExecutor* Decode(InstructionView view) const {
     return opcode_table_.GetBucket(view.Opcode()).Decode(view);

@@ -1,7 +1,7 @@
 #pragma once
 
-#include "base.hpp"
-#include "../vm/mmu/byte_order.hpp"
+#include "../base.hpp"
+#include "../../vm/mmu/byte_order.hpp"
 
 namespace riscv::ext {
 

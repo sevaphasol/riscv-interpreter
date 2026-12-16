@@ -6,9 +6,9 @@
 #include <vector>
 
 #include "ext/rv32f/rv32f.hpp"
-#include "ext/i.hpp"
-#include "ext/m.hpp"
-#include "ext/zbb.hpp"
+#include "ext/rv32i/rv32i.hpp"
+#include "ext/rv32m/rv32m.hpp"
+#include "ext/rv32zbb/rv32zbb.hpp"
 #include "isa/decoder.hpp"
 #include "rt/runtime.hpp"
 #include "vm/mmu/byte_order.hpp"
