@@ -24,7 +24,7 @@ void Flw(vm::Vm& vm, uint32_t bits) {
   const auto imm = insn.Imm<isa::imm_types::I>();
   const uint32_t address = vm.reg_file.Read(insn.Rs1()) + imm;
 
-  vm.fp.reg_file.Write(insn.Rd(), vm.memory.Load<4, Order>(address));
+  vm.fp.reg_file.Write(insn.Rd(), vm.memory.Load<4, Order>(address).value());
 }
 
 template <vm::mmu::ByteOrder Order>
@@ -34,7 +34,7 @@ void Fsw(vm::Vm& vm, uint32_t bits) {
   const auto imm = insn.Imm<isa::imm_types::S>();
   const uint32_t address = vm.reg_file.Read(insn.Rs1()) + imm;
 
-  vm.memory.Store<4, Order>(address, vm.fp.reg_file.Read(insn.Rs2()));
+  vm.memory.Store<4, Order>(address, vm.fp.reg_file.Read(insn.Rs2())).value();
 }
 
 void FmvXW(vm::Vm& vm, uint32_t bits) {

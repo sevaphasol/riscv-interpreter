@@ -98,7 +98,7 @@ void Load(vm::Vm& vm, uint32_t bits) {
   const auto imm = insn.Imm<isa::imm_types::I>();
   const uint32_t address = vm.reg_file.Read(insn.Rs1()) + imm;
 
-  auto value = vm.memory.Load<Bytes, Order>(address);
+  auto value = vm.memory.Load<Bytes, Order>(address).value();
   auto casted = static_cast<uint32_t>(static_cast<Casted>(value));
 
   vm.reg_file.Write(insn.Rd(), casted);
@@ -111,7 +111,7 @@ void Store(vm::Vm& vm, uint32_t bits) {
   const auto imm = insn.Imm<isa::imm_types::S>();
   const uint32_t address = vm.reg_file.Read(insn.Rs1()) + imm;
 
-  vm.memory.Store<Bytes, Order>(address, vm.reg_file.Read(insn.Rs2()));
+  vm.memory.Store<Bytes, Order>(address, vm.reg_file.Read(insn.Rs2())).value();
 }
 
 void Fence(vm::Vm&, uint32_t) {

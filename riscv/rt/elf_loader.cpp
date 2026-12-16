@@ -99,7 +99,7 @@ vm::mmu::AddressSpace LoadSegments(const ELFIO::elfio& elf) {
 
     const auto permissions = LoadPermissions(segment->get_flags());
 
-    memory.MapRegion(start, size, permissions, SegmentBytes(*segment));
+    memory.MapRegion(start, size, permissions, SegmentBytes(*segment)).value();
   }
 
   return memory;

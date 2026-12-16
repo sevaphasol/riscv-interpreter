@@ -48,7 +48,10 @@ uint32_t HandleRead(vm::Vm& vm) {
     return -errno;
   }
 
-  vm.memory.WriteBytes(address, std::span(buffer).first(result));
+  if (!vm.memory.WriteBytes(address, std::span(buffer).first(result))) {
+    return -EFAULT;
+  }
+
   return static_cast<uint32_t>(result);
 }
 
@@ -59,12 +62,10 @@ uint32_t HandleWrite(const vm::Vm& vm) {
     return -EBADF;
   }
 
-  if (!vm.memory.CanAccess(address, count, RegionPermissions::Read)) {
+  std::array<uint8_t, kBufferSize> buffer;
+  if (!vm.memory.ReadBytes(address, std::span(buffer).first(count))) {
     return -EFAULT;
   }
-
-  std::array<uint8_t, kBufferSize> buffer;
-  vm.memory.ReadBytes(address, std::span(buffer).first(count));
 
   const auto result = ::write(STDOUT_FILENO, buffer.data(), count);
   if (result < 0) {

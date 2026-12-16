@@ -6,7 +6,7 @@ OPCODES := 3rd_party/riscv-opcodes
 EXTENSIONS := rv_i rv32_i rv_m rv_zbb rv32_zbb rv_f
 
 CPPFLAGS += -isystem 3rd_party/ELFIO -isystem $(SF)/source/include
-CXXFLAGS += -std=c++20 -O2 -Wall -Wextra
+CXXFLAGS += -std=c++23 -O2 -Wall -Wextra
 SOURCES := $(shell find riscv -name '*.cpp')
 OBJECTS := $(patsubst %.cpp,$(BUILD)/%.o,$(SOURCES))
 
@@ -16,7 +16,7 @@ all: $(BUILD)/riscv-interpreter
 $(BUILD)/riscv-interpreter: $(OBJECTS) $(SF_BUILD)/softfloat.a
 	$(CXX) $(LDFLAGS) $^ $(LDLIBS) -o $@
 
-$(BUILD)/%.o: %.cpp $(OPCODES)/encoding.out.h
+$(BUILD)/%.o: %.cpp Makefile $(OPCODES)/encoding.out.h
 	@mkdir -p $(@D)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 

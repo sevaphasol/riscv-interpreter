@@ -23,7 +23,7 @@ isa::InstructionView Fetch(const vm::Vm& vm) {
   }
 
   std::array<uint8_t, kInstructionSize> bytes;
-  vm.memory.FetchBytes(vm.pc, bytes);
+  vm.memory.FetchBytes(vm.pc, bytes).value();
 
   uint32_t bits = 0;
   for (unsigned i = 0; i < kInstructionSize; ++i) {

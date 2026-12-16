@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <stdexcept>
 #include <utility>
 
 namespace riscv::vm::mmu {
@@ -22,9 +21,11 @@ auto FirstCandidate(Regions& regions, uint32_t address) {
 
 template <typename Regions>
 auto ResolveRange(Regions& regions, uint32_t address, std::size_t size,
-                  RegionPermissions permission) {
+                  RegionPermissions permission)
+    -> Result<decltype(regions.begin())> {
   if (!FitsAddressSpace(address, size)) {
-    throw std::out_of_range("RV32 memory access exceeds address space");
+    return std::unexpected(
+        MemoryError{MemoryErrorCause::AddressOverflow, address});
   }
 
   const auto first = FirstCandidate(regions, address);
@@ -33,12 +34,13 @@ auto ResolveRange(Regions& regions, uint32_t address, std::size_t size,
 
   for (auto it = first; cursor < end; ++it) {
     if (it == regions.end() || it->Base() > cursor) {
-      throw std::out_of_range("Unmapped RV32 memory region");
+      return std::unexpected(MemoryError{MemoryErrorCause::UnmappedRegion,
+                                         static_cast<uint32_t>(cursor)});
     }
 
     if (!HasPermissions(it->Permissions(), permission)) {
-      throw std::runtime_error(
-          "RV32 memory access violates region permissions");
+      return std::unexpected(MemoryError{MemoryErrorCause::PermissionDenied,
+                                         static_cast<uint32_t>(cursor)});
     }
 
     cursor = it->End();
@@ -48,9 +50,14 @@ auto ResolveRange(Regions& regions, uint32_t address, std::size_t size,
 }
 
 template <typename Regions, typename Copy>
-void VisitChunks(Regions& regions, uint32_t address, std::size_t size,
-                 RegionPermissions permission, Copy copy) {
-  auto region = ResolveRange(regions, address, size, permission);
+Result<> VisitChunks(Regions& regions, uint32_t address, std::size_t size,
+                     RegionPermissions permission, Copy copy) {
+  auto first = ResolveRange(regions, address, size, permission);
+  if (!first) {
+    return std::unexpected(first.error());
+  }
+
+  auto region = *first;
   uint64_t cursor = address;
 
   while (size != 0) {
@@ -63,28 +70,15 @@ void VisitChunks(Regions& regions, uint32_t address, std::size_t size,
     size -= count;
     ++region;
   }
+
+  return {};
 }
 
 }  // namespace
 
-AddressSpace::AddressSpace(uint32_t base, std::size_t size) {
-  MapRegion(base, size);
-}
-
 bool AddressSpace::CanAccess(uint32_t address, std::size_t size,
                              RegionPermissions permissions) const {
-  if (size == 0) {
-    return true;
-  }
-
-  try {
-    ResolveRange(regions_, address, size, permissions);
-    return true;
-  } catch (const std::out_of_range&) {
-    return false;
-  } catch (const std::runtime_error&) {
-    return false;
-  }
+  return ResolveRange(regions_, address, size, permissions).has_value();
 }
 
 bool AddressSpace::IsRangeFree(uint32_t base, std::size_t size) const {
@@ -96,56 +90,67 @@ bool AddressSpace::IsRangeFree(uint32_t base, std::size_t size) const {
   return first == regions_.end() || first->Base() >= uint64_t{base} + size;
 }
 
-void AddressSpace::MapRegion(uint32_t base, std::size_t size,
-                             RegionPermissions permissions,
-                             std::span<const uint8_t> initial) {
-  if (size == 0 || !FitsAddressSpace(base, size) || initial.size() > size) {
-    throw std::invalid_argument("Invalid RV32 memory region");
+Result<> AddressSpace::MapRegion(uint32_t base, std::size_t size,
+                                 RegionPermissions permissions,
+                                 std::span<const uint8_t> initial) {
+  if (size == 0 || initial.size() > size) {
+    return std::unexpected(MemoryError{MemoryErrorCause::InvalidRegion, base});
+  }
+
+  if (!FitsAddressSpace(base, size)) {
+    return std::unexpected(
+        MemoryError{MemoryErrorCause::AddressOverflow, base});
   }
 
   const auto pos = FirstCandidate(regions_, base);
   if (pos != regions_.end() && pos->Base() < uint64_t{base} + size) {
-    throw std::invalid_argument("Overlapping RV32 memory regions");
+    return std::unexpected(MemoryError{MemoryErrorCause::OverlappingRegion,
+                                       std::max(base, pos->Base())});
   }
 
   auto region = MappedRegion::Allocate(base, size, permissions);
   std::ranges::copy(initial, region.Bytes().begin());
 
   regions_.insert(pos, std::move(region));
+  return {};
 }
 
-void AddressSpace::ReadBytes(uint32_t address,
-                             std::span<uint8_t> output) const {
-  ReadBytes(address, output, RegionPermissions::Read);
+Result<> AddressSpace::ReadBytes(uint32_t address,
+                                 std::span<uint8_t> output) const {
+  return ReadBytes(address, output, RegionPermissions::Read);
 }
 
-void AddressSpace::FetchBytes(uint32_t address,
-                              std::span<uint8_t> output) const {
-  ReadBytes(address, output, RegionPermissions::Execute);
+Result<> AddressSpace::FetchBytes(uint32_t address,
+                                  std::span<uint8_t> output) const {
+  return ReadBytes(address, output, RegionPermissions::Execute);
 }
 
-void AddressSpace::ReadBytes(uint32_t address, std::span<uint8_t> output,
-                             RegionPermissions permission) const {
-  VisitChunks(regions_, address, output.size(), permission, [&](auto bytes) {
-    std::ranges::copy(bytes, output.begin());
-    output = output.subspan(bytes.size());
-  });
+Result<> AddressSpace::ReadBytes(uint32_t address, std::span<uint8_t> output,
+                                 RegionPermissions permission) const {
+  return VisitChunks(regions_, address, output.size(), permission,
+                     [&](auto bytes) {
+                       std::ranges::copy(bytes, output.begin());
+                       output = output.subspan(bytes.size());
+                     });
 }
 
-void AddressSpace::WriteBytes(uint32_t address,
-                              std::span<const uint8_t> input) {
-  VisitChunks(regions_, address, input.size(), RegionPermissions::Write,
-              [&](auto bytes) {
-                std::ranges::copy(input.first(bytes.size()), bytes.begin());
-                input = input.subspan(bytes.size());
-              });
+Result<> AddressSpace::WriteBytes(uint32_t address,
+                                  std::span<const uint8_t> input) {
+  return VisitChunks(regions_, address, input.size(), RegionPermissions::Write,
+                     [&](auto bytes) {
+                       std::ranges::copy(input.first(bytes.size()),
+                                         bytes.begin());
+                       input = input.subspan(bytes.size());
+                     });
 }
 
 template <unsigned Bytes, ByteOrder Order>
   requires AccessSize<Bytes>
-uint32_t AddressSpace::Load(uint32_t address) const {
+Result<uint32_t> AddressSpace::Load(uint32_t address) const {
   std::array<uint8_t, Bytes> data;
-  ReadBytes(address, data);
+  if (auto result = ReadBytes(address, data); !result) {
+    return std::unexpected(result.error());
+  }
 
   uint32_t value = 0;
   for (unsigned i = 0; i < Bytes; ++i) {
@@ -157,34 +162,40 @@ uint32_t AddressSpace::Load(uint32_t address) const {
 
 template <unsigned Bytes, ByteOrder Order>
   requires AccessSize<Bytes>
-void AddressSpace::Store(uint32_t address, uint32_t value) {
+Result<> AddressSpace::Store(uint32_t address, uint32_t value) {
   std::array<uint8_t, Bytes> data;
 
   for (unsigned i = 0; i < Bytes; ++i) {
     data[i] = static_cast<uint8_t>(value >> ByteShift<Bytes, Order>(i));
   }
 
-  WriteBytes(address, data);
+  return WriteBytes(address, data);
 }
 
-template uint32_t AddressSpace::Load<1, ByteOrder::LittleEndian>(
+template Result<uint32_t> AddressSpace::Load<1, ByteOrder::LittleEndian>(
     uint32_t) const;
-template uint32_t AddressSpace::Load<2, ByteOrder::LittleEndian>(
+template Result<uint32_t> AddressSpace::Load<2, ByteOrder::LittleEndian>(
     uint32_t) const;
-template uint32_t AddressSpace::Load<4, ByteOrder::LittleEndian>(
+template Result<uint32_t> AddressSpace::Load<4, ByteOrder::LittleEndian>(
     uint32_t) const;
-template void AddressSpace::Store<1, ByteOrder::LittleEndian>(uint32_t,
-                                                              uint32_t);
-template void AddressSpace::Store<2, ByteOrder::LittleEndian>(uint32_t,
-                                                              uint32_t);
-template void AddressSpace::Store<4, ByteOrder::LittleEndian>(uint32_t,
-                                                              uint32_t);
+template Result<> AddressSpace::Store<1, ByteOrder::LittleEndian>(uint32_t,
+                                                                  uint32_t);
+template Result<> AddressSpace::Store<2, ByteOrder::LittleEndian>(uint32_t,
+                                                                  uint32_t);
+template Result<> AddressSpace::Store<4, ByteOrder::LittleEndian>(uint32_t,
+                                                                  uint32_t);
 
-template uint32_t AddressSpace::Load<1, ByteOrder::BigEndian>(uint32_t) const;
-template uint32_t AddressSpace::Load<2, ByteOrder::BigEndian>(uint32_t) const;
-template uint32_t AddressSpace::Load<4, ByteOrder::BigEndian>(uint32_t) const;
-template void AddressSpace::Store<1, ByteOrder::BigEndian>(uint32_t, uint32_t);
-template void AddressSpace::Store<2, ByteOrder::BigEndian>(uint32_t, uint32_t);
-template void AddressSpace::Store<4, ByteOrder::BigEndian>(uint32_t, uint32_t);
+template Result<uint32_t> AddressSpace::Load<1, ByteOrder::BigEndian>(
+    uint32_t) const;
+template Result<uint32_t> AddressSpace::Load<2, ByteOrder::BigEndian>(
+    uint32_t) const;
+template Result<uint32_t> AddressSpace::Load<4, ByteOrder::BigEndian>(
+    uint32_t) const;
+template Result<> AddressSpace::Store<1, ByteOrder::BigEndian>(uint32_t,
+                                                               uint32_t);
+template Result<> AddressSpace::Store<2, ByteOrder::BigEndian>(uint32_t,
+                                                               uint32_t);
+template Result<> AddressSpace::Store<4, ByteOrder::BigEndian>(uint32_t,
+                                                               uint32_t);
 
 }  // namespace riscv::vm::mmu

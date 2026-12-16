@@ -1,4 +1,4 @@
--std=c++20
+-std=c++23
 -isystem
 3rd_party/ELFIO
 -isystem
