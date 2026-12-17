@@ -30,3 +30,8 @@ target_compile_options(riscv-interpreter PRIVATE -Wall -Wextra)
 target_include_directories(riscv-interpreter PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
 target_include_directories(riscv-interpreter SYSTEM PRIVATE 3rd_party/ELFIO)
 target_link_libraries(riscv-interpreter PRIVATE softfloat)
+
+include(CTest)
+if(BUILD_TESTING)
+    add_subdirectory(test)
+endif()
