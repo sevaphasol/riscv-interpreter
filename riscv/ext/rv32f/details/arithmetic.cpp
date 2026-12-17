@@ -1,7 +1,6 @@
 #include "arithmetic.hpp"
 
 #include <array>
-#include <stdexcept>
 
 #include "bits.hpp"
 
@@ -14,20 +13,6 @@ static_assert(vm::Fcsr::kDivideByZero == softfloat_flag_infinite);
 static_assert(vm::Fcsr::kOverflow == softfloat_flag_overflow);
 static_assert(vm::Fcsr::kUnderflow == softfloat_flag_underflow);
 static_assert(vm::Fcsr::kInexact == softfloat_flag_inexact);
-
-uint_fast8_t ResolveRoundingMode(uint8_t rm, const vm::Fcsr& fcsr) {
-  constexpr uint8_t kDynamic = 7;
-  constexpr std::array<uint_fast8_t, 5> kModes = {
-      softfloat_round_near_even, softfloat_round_minMag, softfloat_round_min,
-      softfloat_round_max, softfloat_round_near_maxMag};
-
-  const auto mode = rm == kDynamic ? fcsr.RoundingMode() : rm;
-  if (mode >= kModes.size()) {
-    throw std::runtime_error("Reserved RISC-V rounding mode");
-  }
-
-  return kModes[mode];
-}
 
 enum class Extremum { Min, Max };
 
@@ -60,9 +45,24 @@ float32_t Select(float32_t lhs, float32_t rhs, Extremum op) {
 
 }  // namespace
 
-FpEnvironment::FpEnvironment(vm::Fcsr& fcsr, uint8_t rm)
+std::optional<uint_fast8_t> ResolveRoundingMode(uint8_t rm,
+                                                const vm::Fcsr& fcsr) {
+  constexpr uint8_t kDynamic = 7;
+  constexpr std::array<uint_fast8_t, 5> kModes = {
+      softfloat_round_near_even, softfloat_round_minMag, softfloat_round_min,
+      softfloat_round_max, softfloat_round_near_maxMag};
+
+  const auto mode = rm == kDynamic ? fcsr.RoundingMode() : rm;
+  if (mode >= kModes.size()) {
+    return std::nullopt;
+  }
+
+  return kModes[mode];
+}
+
+FpEnvironment::FpEnvironment(vm::Fcsr& fcsr, uint_fast8_t mode)
     : fcsr_(fcsr) {
-  softfloat_roundingMode = ResolveRoundingMode(rm, fcsr);
+  softfloat_roundingMode = mode;
   softfloat_exceptionFlags = 0;
 }
 

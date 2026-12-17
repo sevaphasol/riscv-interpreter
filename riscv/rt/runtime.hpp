@@ -30,10 +30,12 @@ class Runtime {
  public:
   PreparedProgram Prepare(const std::string& path,
                           std::span<const std::string_view> arguments);
+  [[nodiscard]] vm::Result<> Step(vm::Vm& vm,
+                                  const isa::Decoder& decoder) const;
   uint32_t Run(vm::Vm& vm, const isa::Decoder& decoder) const;
 
  private:
-  std::optional<uint32_t> HandleTrap(vm::Vm& vm, vm::TrapCause cause) const;
+  std::optional<uint32_t> HandleTrap(vm::Vm& vm, const vm::Trap& trap) const;
 
   ElfLoader elf_loader_;
   StackBuilder stack_builder_;

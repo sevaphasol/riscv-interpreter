@@ -52,77 +52,88 @@ void Auipc(vm::Vm& vm, uint32_t bits) {
 }
 
 template <typename Compare>
-void Branch(vm::Vm& vm, uint32_t bits) {
+vm::Result<> Branch(vm::Vm& vm, uint32_t bits) {
   const isa::InstructionView insn(bits);
 
   const auto lhs = vm.reg_file.Read(insn.Rs1());
   const auto rhs = vm.reg_file.Read(insn.Rs2());
 
   if (!Compare{}(lhs, rhs)) {
-    vm.pc += 4;
-    return;
+    vm.pc += vm::Vm::kInstructionSize;
+    return {};
   }
 
   const auto target = vm.pc + insn.Imm<isa::imm_types::B>();
-  details::CheckTarget(target);
+  if (auto aligned = vm::Vm::CheckTarget(target); !aligned) {
+    return aligned;
+  }
 
   vm.pc = target;
+  return {};
 }
 
-void JumpAndLink(vm::Vm& vm, uint8_t rd, uint32_t target) {
-  details::CheckTarget(target);
+vm::Result<> JumpAndLink(vm::Vm& vm, uint8_t rd, uint32_t target) {
+  if (auto aligned = vm::Vm::CheckTarget(target); !aligned) {
+    return aligned;
+  }
 
-  vm.reg_file.Write(rd, vm.pc + 4);
+  vm.reg_file.Write(rd, vm.pc + vm::Vm::kInstructionSize);
   vm.pc = target;
+  return {};
 }
 
-void Jal(vm::Vm& vm, uint32_t bits) {
+vm::Result<> Jal(vm::Vm& vm, uint32_t bits) {
   const isa::InstructionView insn(bits);
 
-  JumpAndLink(vm, insn.Rd(), vm.pc + insn.Imm<isa::imm_types::J>());
+  return JumpAndLink(vm, insn.Rd(), vm.pc + insn.Imm<isa::imm_types::J>());
 }
 
-void Jalr(vm::Vm& vm, uint32_t bits) {
+vm::Result<> Jalr(vm::Vm& vm, uint32_t bits) {
   const isa::InstructionView insn(bits);
 
   const auto base = vm.reg_file.Read(insn.Rs1());
   const auto target = (base + insn.Imm<isa::imm_types::I>()) & ~1u;
 
-  JumpAndLink(vm, insn.Rd(), target);
+  return JumpAndLink(vm, insn.Rd(), target);
 }
 
 template <unsigned Bytes, vm::mmu::ByteOrder Order, typename Casted = uint32_t>
-void Load(vm::Vm& vm, uint32_t bits) {
+vm::Result<> Load(vm::Vm& vm, uint32_t bits) {
   const isa::InstructionView insn(bits);
 
   const auto imm = insn.Imm<isa::imm_types::I>();
   const uint32_t address = vm.reg_file.Read(insn.Rs1()) + imm;
 
-  auto value = vm.memory.Load<Bytes, Order>(address).value();
-  auto casted = static_cast<uint32_t>(static_cast<Casted>(value));
+  const auto value = vm.Load<Bytes, Order>(address);
+  if (!value) {
+    return std::unexpected(value.error());
+  }
+
+  auto casted = static_cast<uint32_t>(static_cast<Casted>(*value));
 
   vm.reg_file.Write(insn.Rd(), casted);
+  return {};
 }
 
 template <unsigned Bytes, vm::mmu::ByteOrder Order>
-void Store(vm::Vm& vm, uint32_t bits) {
+vm::Result<> Store(vm::Vm& vm, uint32_t bits) {
   const isa::InstructionView insn(bits);
 
   const auto imm = insn.Imm<isa::imm_types::S>();
   const uint32_t address = vm.reg_file.Read(insn.Rs1()) + imm;
 
-  vm.memory.Store<Bytes, Order>(address, vm.reg_file.Read(insn.Rs2())).value();
+  return vm.Store<Bytes, Order>(address, vm.reg_file.Read(insn.Rs2()));
 }
 
 void Fence(vm::Vm&, uint32_t) {
 }
 
-void Ecall(vm::Vm&, uint32_t) {
-  throw vm::Trap{vm::TrapCause::EnvironmentCall};
+vm::Result<> Ecall(vm::Vm&, uint32_t) {
+  return std::unexpected(vm::Trap{vm::TrapCause::EnvironmentCall});
 }
 
-void Ebreak(vm::Vm&, uint32_t) {
-  throw vm::Trap{vm::TrapCause::Breakpoint};
+vm::Result<> Ebreak(vm::Vm&, uint32_t) {
+  return std::unexpected(vm::Trap{vm::TrapCause::Breakpoint});
 }
 
 }  // namespace

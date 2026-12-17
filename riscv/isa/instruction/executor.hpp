@@ -1,7 +1,7 @@
 #pragma once
 
 #include <cstdint>
-#include <stdexcept>
+#include <type_traits>
 
 // TODO: think about removing vm-dependency
 #include "../../vm/vm.hpp"
@@ -10,10 +10,10 @@
 
 namespace riscv::isa {
 
-using InstructionExecutor = void(vm::Vm& vm, uint32_t bits);
+using InstructionExecutor = vm::Result<>(vm::Vm& vm, uint32_t bits);
 
-inline void InvalidInstructionExecutor(vm::Vm&, uint32_t) {
-  throw std::runtime_error("Illegal RISC-V instruction");
+inline vm::Result<> InvalidInstructionExecutor(vm::Vm&, uint32_t bits) {
+  return std::unexpected(vm::Trap{vm::TrapCause::IllegalInstruction, bits});
 }
 
 template <auto Operation>
@@ -26,10 +26,16 @@ void RegReg(vm::Vm& vm, uint32_t bits) {
   vm.reg_file.Write(insn.Rd(), Operation(lhs, rhs));
 }
 
-template <InstructionExecutor* Execute>
-void Sequential(vm::Vm& vm, uint32_t bits) {
-  Execute(vm, bits);
-  vm.pc += 4;
+template <auto Execute>
+vm::Result<> Sequential(vm::Vm& vm, uint32_t bits) {
+  if constexpr (std::is_void_v<decltype(Execute(vm, bits))>) {
+    Execute(vm, bits);
+  } else if (auto result = Execute(vm, bits); !result) {
+    return result;
+  }
+
+  vm.pc += vm::Vm::kInstructionSize;
+  return {};
 }
 
 }  // namespace riscv::isa

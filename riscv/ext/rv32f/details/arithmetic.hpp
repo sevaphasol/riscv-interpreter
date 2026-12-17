@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include "../../../vm/fp/fcsr.hpp"
 
@@ -12,9 +13,12 @@ extern "C" {
 
 namespace riscv::ext::rv32f::details {
 
+std::optional<uint_fast8_t> ResolveRoundingMode(uint8_t rm,
+                                                const vm::Fcsr& fcsr);
+
 class FpEnvironment {
  public:
-  explicit FpEnvironment(vm::Fcsr& fcsr, uint8_t rm = 0);
+  explicit FpEnvironment(vm::Fcsr& fcsr, uint_fast8_t mode);
   ~FpEnvironment();
 
   FpEnvironment(const FpEnvironment&) = delete;
