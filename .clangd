@@ -1,4 +1,2 @@
-If:
-  PathMatch: riscv/.*\.(cpp|hpp)
 CompileFlags:
-  Add: [-std=c++23]
+  CompilationDatabase: build

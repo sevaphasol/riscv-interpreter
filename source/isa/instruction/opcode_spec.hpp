@@ -2,7 +2,7 @@
 
 #include <cstdint>
 
-#include "../../../3rd_party/riscv-opcodes/encoding.out.h"
+#include "encoding.out.h"
 
 namespace riscv::isa {
 

@@ -16,24 +16,21 @@ constexpr uint32_t kStackSize = 1024 * 1024;
 constexpr uint32_t kStackBase = kStackTop - kStackSize;
 
 std::string_view TrapName(vm::TrapCause cause) {
-  using enum vm::TrapCause;
+#define TRAP_NAME(name)     \
+  case vm::TrapCause::name: \
+    return #name
 
   switch (cause) {
-    case EnvironmentCall:
-      return "EnvironmentCall";
-    case Breakpoint:
-      return "Breakpoint";
-    case IllegalInstruction:
-      return "IllegalInstruction";
-    case InstructionAddressMisaligned:
-      return "InstructionAddressMisaligned";
-    case InstructionAccessFault:
-      return "InstructionAccessFault";
-    case LoadAccessFault:
-      return "LoadAccessFault";
-    case StoreAccessFault:
-      return "StoreAccessFault";
+    TRAP_NAME(EnvironmentCall);
+    TRAP_NAME(Breakpoint);
+    TRAP_NAME(IllegalInstruction);
+    TRAP_NAME(InstructionAddressMisaligned);
+    TRAP_NAME(InstructionAccessFault);
+    TRAP_NAME(LoadAccessFault);
+    TRAP_NAME(StoreAccessFault);
   }
+
+#undef TRAP_NAME
 
   return "UnknownTrap";
 }

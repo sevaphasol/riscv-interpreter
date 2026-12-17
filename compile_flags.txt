@@ -1,5 +1,0 @@
--std=c++23
--isystem
-3rd_party/ELFIO
--isystem
-3rd_party/berkeley-softfloat-3/source/include
